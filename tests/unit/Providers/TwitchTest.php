@@ -36,8 +36,8 @@ class TwitchTest extends TestCase
     private function owner(array $fields): TwitchHelixResourceOwner
     {
         return new TwitchHelixResourceOwner(['data' => [array_merge([
-            'id'           => '141981764',
-            'login'        => 'twitchdev',
+            'id' => '141981764',
+            'login' => 'twitchdev',
             'display_name' => 'TwitchDev',
         ], $fields)]]);
     }

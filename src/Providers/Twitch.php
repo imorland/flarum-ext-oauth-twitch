@@ -65,16 +65,16 @@ class Twitch extends Provider
     public function suggestions(Registration $registration, mixed $user, string $token): void
     {
         $registration
-            ->suggestUsername($user->getDisplayName())
+            ->suggestUsername($this->username($user))
             ->setPayload($user->toArray());
 
-        // Without a verified email, Twitch sends none: the sign-up form asks for one.
+        // Without an email the sign-up form asks for one.
         if ($email = $this->getProviderVerifiedEmail($user, $token)) {
             $registration->provideTrustedEmail($email);
         }
 
-        // Sign-ups without an avatar get Twitch's default one; linked accounts don't (see avatarUrl()).
-        $this->provideAvatar($registration, $this->avatarUrl($user, $token) ?? $this->profileImageUrl($user));
+        // Sign-ups keep Twitch's default picture; linked accounts don't (see avatarUrl()).
+        $this->provideAvatar($registration, $this->profileImageUrl($user));
     }
 
     /**
@@ -90,7 +90,7 @@ class Twitch extends Provider
     /**
      * Twitch includes the email address only once the user has verified it.
      *
-     * @see https://dev.twitch.tv/docs/api/reference/#get-users
+     * @see https://dev.twitch.tv/docs/api/reference/users#get-users
      *
      * @param TwitchHelixResourceOwner $user
      */
@@ -101,9 +101,21 @@ class Twitch extends Provider
     }
 
     /**
+     * The display name, unless it is localised: usernames keep only ASCII, so fall back to the login.
+     *
      * @param TwitchHelixResourceOwner $user
      */
-    private function profileImageUrl(mixed $user): ?string
+    protected function username(mixed $user): string
+    {
+        $displayName = $user->getDisplayName();
+
+        return strcasecmp($displayName, $user->getLogin()) === 0 ? $displayName : $user->getLogin();
+    }
+
+    /**
+     * @param TwitchHelixResourceOwner $user
+     */
+    protected function profileImageUrl(mixed $user): ?string
     {
         return Arr::get($user->toArray(), 'profile_image_url') ?: null;
     }

@@ -13,6 +13,7 @@ namespace IanM\OAuthTwitch\Providers;
 
 use Flarum\Forum\Auth\Registration;
 use FoF\OAuth\Provider;
+use Illuminate\Support\Arr;
 use League\OAuth2\Client\Provider\AbstractProvider;
 use Vertisan\OAuth2\Client\Provider\TwitchHelix;
 use Vertisan\OAuth2\Client\Provider\TwitchHelixResourceOwner;
@@ -63,19 +64,17 @@ class Twitch extends Provider
      */
     public function suggestions(Registration $registration, mixed $user, string $token): void
     {
-        $this->verifyEmail($email = $user->getEmail());
-
-        if ($this->getProviderVerifiedEmail($user, $token) !== null) {
-            $registration->provideTrustedEmail($email);
-        } else {
-            $registration->suggestEmail($email);
-        }
-
         $registration
             ->suggestUsername($user->getDisplayName())
             ->setPayload($user->toArray());
 
-        $this->provideAvatar($registration, $this->avatarUrl($user, $token));
+        // Without a verified email, Twitch sends none: the sign-up form asks for one.
+        if ($email = $this->getProviderVerifiedEmail($user, $token)) {
+            $registration->provideTrustedEmail($email);
+        }
+
+        // Sign-ups without an avatar get Twitch's default one; linked accounts don't (see avatarUrl()).
+        $this->provideAvatar($registration, $this->avatarUrl($user, $token) ?? $this->profileImageUrl($user));
     }
 
     /**
@@ -83,16 +82,29 @@ class Twitch extends Provider
      */
     public function avatarUrl(mixed $user, string $token): ?string
     {
-        return $user->getProfileImageUrl() ?: null;
+        $url = $this->profileImageUrl($user);
+
+        return $url && ! str_contains($url, '/user-default-pictures') ? $url : null;
     }
 
     /**
-     * Twitch only returns an email address once the user has verified it.
+     * Twitch includes the email address only once the user has verified it.
+     *
+     * @see https://dev.twitch.tv/docs/api/reference/#get-users
      *
      * @param TwitchHelixResourceOwner $user
      */
     public function getProviderVerifiedEmail(mixed $user, string $token): ?string
     {
-        return $user->getEmail() ?: null;
+        // The resource owner's typed getters throw a TypeError when Twitch omits the field.
+        return Arr::get($user->toArray(), 'email') ?: null;
+    }
+
+    /**
+     * @param TwitchHelixResourceOwner $user
+     */
+    private function profileImageUrl(mixed $user): ?string
+    {
+        return Arr::get($user->toArray(), 'profile_image_url') ?: null;
     }
 }

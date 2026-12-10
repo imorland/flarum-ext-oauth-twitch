@@ -8,7 +8,7 @@
     "license": "MIT",
     "require": {
         "flarum/core": "^2.0.0",
-        "fof/oauth": "^2.0.0",
+        "fof/oauth": "^2.0.2",
         "vertisan/oauth2-twitch-helix": "^2.0"
     },
     "authors": [
@@ -54,7 +54,7 @@
                 "prettier": true,
                 "typescript": true,
                 "bundlewatch": false,
-                "backendTesting": false,
+                "backendTesting": true,
                 "editorConfig": true,
                 "styleci": true
             }
@@ -63,13 +63,34 @@
     "minimum-stability": "dev",
     "prefer-stable": true,
     "require-dev": {
-        "flarum/phpstan": "^2.0.0"
+        "flarum/phpstan": "^2.0.1",
+        "flarum/testing": "^2.0"
     },
     "scripts": {
         "analyse:phpstan": "phpstan analyse",
-        "clear-cache:phpstan": "phpstan clear-result-cache"
+        "clear-cache:phpstan": "phpstan clear-result-cache",
+        "test": [
+            "@test:unit",
+            "@test:integration"
+        ],
+        "test:unit": "phpunit -c tests/phpunit.unit.xml",
+        "test:unit:filter": "phpunit -c tests/phpunit.unit.xml --filter",
+        "test:integration": "phpunit -c tests/phpunit.integration.xml",
+        "test:integration:filter": "phpunit -c tests/phpunit.integration.xml --filter",
+        "test:setup": "@php tests/integration/setup.php"
     },
     "scripts-descriptions": {
-        "analyse:phpstan": "Run static analysis"
+        "analyse:phpstan": "Run static analysis",
+        "test": "Runs all tests.",
+        "test:unit": "Runs all unit tests.",
+        "test:unit:filter": "Runs unit tests whose name matches: composer test:unit:filter -- ClassName",
+        "test:integration": "Runs all integration tests.",
+        "test:integration:filter": "Runs integration tests whose name matches: composer test:integration:filter -- ClassName",
+        "test:setup": "Sets up a database for use with integration tests. Execute this only once."
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "IanM\\OAuthTwitch\\Tests\\": "tests/"
+        }
     }
 }

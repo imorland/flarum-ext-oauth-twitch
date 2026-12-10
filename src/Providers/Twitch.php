@@ -19,11 +19,6 @@ use Vertisan\OAuth2\Client\Provider\TwitchHelixResourceOwner;
 
 class Twitch extends Provider
 {
-    /**
-     * @var LineProvider
-     */
-    protected $provider;
-
     public function name(): string
     {
         return 'twitch';
@@ -44,34 +39,60 @@ class Twitch extends Provider
 
     public function provider(string $redirectUri): AbstractProvider
     {
-        return $this->provider = new TwitchHelix([
+        return new TwitchHelix([
             'clientId'     => $this->getSetting('client_id'),
             'clientSecret' => $this->getSetting('client_secret'),
             'redirectUri'  => $redirectUri,
         ]);
     }
 
+    public function pkceEnabled(): bool
+    {
+        return false;
+    }
+
     public function options(): array
     {
         return [
-            'scope'      => ['user:read:email'],
+            'scope' => ['user:read:email'],
         ];
     }
 
-    public function suggestions(Registration $registration, $user, string $token)
+    /**
+     * @param TwitchHelixResourceOwner $user
+     */
+    public function suggestions(Registration $registration, mixed $user, string $token): void
     {
-        /** @var TwitchHelixResourceOwner $user */
+        $this->verifyEmail($email = $user->getEmail());
+
+        if ($this->getProviderVerifiedEmail($user, $token) !== null) {
+            $registration->provideTrustedEmail($email);
+        } else {
+            $registration->suggestEmail($email);
+        }
+
         $registration
             ->suggestUsername($user->getDisplayName())
             ->setPayload($user->toArray());
 
-        if ($email = $user->getEmail()) {
-            $this->verifyEmail($email);
-            $registration->provideTrustedEmail($email);
-        }
+        $this->provideAvatar($registration, $this->avatarUrl($user, $token));
+    }
 
-        if ($picture = $user->getProfileImageUrl()) {
-            $registration->provideAvatar($picture);
-        }
+    /**
+     * @param TwitchHelixResourceOwner $user
+     */
+    public function avatarUrl(mixed $user, string $token): ?string
+    {
+        return $user->getProfileImageUrl() ?: null;
+    }
+
+    /**
+     * Twitch only returns an email address once the user has verified it.
+     *
+     * @param TwitchHelixResourceOwner $user
+     */
+    public function getProviderVerifiedEmail(mixed $user, string $token): ?string
+    {
+        return $user->getEmail() ?: null;
     }
 }
